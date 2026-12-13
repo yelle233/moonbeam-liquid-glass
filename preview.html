@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MoonBeam 液态玻璃插件模拟器</title>
+  <style>
+    /* Minimal MoonBeam host tokens + baseline styles for faithful simulation */
+    :root {
+      --bg-app: #f6f5f1;
+      --bg-paper: #ffffff;
+      --bg-elevated: #faf9f6;
+      --bg-muted: #eeece5;
+      --bg-hover: #e8e5dc;
+      --text-primary: #23221e;
+      --text-secondary: #5c594f;
+      --text-muted: #8a867b;
+      --accent: #2f5e4e;
+      --accent-hover: #244a3d;
+      --accent-soft: rgba(47, 94, 78, 0.11);
+      --accent-text: #ffffff;
+      --accent-ring: rgba(47, 94, 78, 0.28);
+      --border-subtle: rgba(35, 34, 30, 0.09);
+      --border-strong: rgba(35, 34, 30, 0.18);
+      --shadow-paper: 0 2px 18px rgba(35, 34, 30, 0.04), 0 1px 3px rgba(35, 34, 30, 0.05);
+      --shadow-float: 0 10px 32px rgba(24, 23, 20, 0.14), 0 2px 8px rgba(24, 23, 20, 0.08);
+      --topbar-height: 44px;
+      --paper-max-width: 720px;
+      --paper-padding-x: 48px;
+      --ui-font-scale: 1;
+      --ui-text-11: 11px;
+      --ui-text-12: 12px;
+      --ui-text-12-5: 12.5px;
+      --ui-text-13: 13px;
+      --ui-text-13-5: 13.5px;
+      --ui-text-14: 14px;
+      --ui-text-16: 16px;
+      --ui-text-18: 18px;
+      --ui-text-21: 21px;
+      --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+      --font-reader: var(--font-ui);
+      --font-mono: "JetBrains Mono", Consolas, monospace;
+      --safe-top: 12px;
+      --safe-bottom: 12px;
+      --mobile-tabbar-h: 58px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    button { cursor: pointer; border: none; background: transparent; font: inherit; color: inherit; }
+
+    /* Top Simulator Harness (outside #root so plugin styles stay realistic inside #root) */
+    .sim-bar {
+      flex: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: #14161a;
+      color: #edf0f5;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12.5px;
+      z-index: 200;
+    }
+    .sim-title {
+      font-weight: 700;
+      margin-right: 6px;
+      letter-spacing: 0.01em;
+    }
+    .sim-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .sim-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      color: #c8cfd9;
+      font-size: 12px;
+      font-weight: 500;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    .sim-btn:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+    .sim-btn.is-active { background: #ffffff; color: #14161a; font-weight: 650; }
+    .sim-select {
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: #20242c;
+      color: #edf0f5;
+      font-size: 12px;
+    }
+    .sim-spacer { flex: 1; }
+
+    #root {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Host baseline CSS mirrors */
+    .app-shell {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-app);
+      overflow: hidden;
+    }
+
+    .topbar {
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-app);
+      flex: none;
+    }
+    .topbar-group { display: flex; align-items: center; gap: 8px; }
+    .shelf-brand {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 9px; border-radius: 8px; font-weight: 650; font-size: 16px;
+    }
+    .icon-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 30px; padding: 0 9px; border-radius: 7px;
+      font-size: 12.5px; color: var(--text-secondary);
+    }
+    .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .icon-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .format-pill {
+      padding: 2px 6px; border-radius: 5px; background: var(--bg-muted);
+      color: var(--text-secondary); font-size: 10px; font-weight: 700;
+    }
+
+    /* Bookshelf view */
+    .bookshelf {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 204px minmax(0, 1fr);
+      gap: 24px;
+      padding: 24px 24px 20px;
+      overflow: hidden;
+    }
+    .bookshelf[data-mbbg-shelf] {
+      background:
+        linear-gradient(color-mix(in srgb, var(--bg-app) 32%, transparent), color-mix(in srgb, var(--bg-app) 32%, transparent)),
+        url('./cover.webp') center / cover no-repeat;
+    }
+    .shelf-sidebar {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 12px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 24px;
+      background: var(--bg-elevated);
+      box-shadow: var(--shadow-paper);
+    }
+    .shelf-nav { display: grid; gap: 6px; }
+    .shelf-nav-item {
+      display: flex; align-items: center; gap: 10px;
+      min-height: 44px; padding: 0 12px; border-radius: 14px;
+      font-size: 14px; font-weight: 600; color: var(--text-primary);
+    }
+    .shelf-nav-item[aria-current='page'] {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .bookshelf-content {
+      min-width: 0;
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+    .bookshelf-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .bookshelf-heading h1 { margin: 0; font-size: 32px; font-weight: 750; }
+    .shelf-toolbar {
+      display: inline-flex;
+      border: 1px solid var(--border-subtle);
+      border-radius: 19px;
+      background: var(--bg-elevated);
+      box-shadow: var(--shadow-paper);
+      overflow: hidden;
+    }
+    .shelf-toolbar-button {
+      width: 46px; height: 42px;
+      display: grid; place-items: center;
+      color: var(--text-secondary);
+    }
+    .shelf-toolbar-button[data-filtered='true'] { color: var(--accent); background: var(--accent-soft); }
+
+    .shelf-continue {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 24px;
+      width: 100%;
+      padding: 18px 26px;
+      margin-bottom: 24px;
+      border-radius: 20px;
+      background: color-mix(in srgb, var(--accent) 12%, var(--bg-app));
+      text-align: left;
+    }
+    .book-cover {
+      width: 100%; aspect-ratio: 3 / 4; border-radius: 10px;
+      padding: 12px; display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: var(--shadow-paper);
+      font-weight: 700;
+    }
+    .book-cover.tone-a { background: linear-gradient(155deg, #7496be, #284e7a 72%); color: #fff; }
+    .book-cover.tone-b { background: linear-gradient(155deg, #c98a5e, #8a4b2a 72%); color: #fdf3e7; }
+    .book-cover.tone-c { background: linear-gradient(155deg, #3f7e6c, #174b3d 72%); color: #f2fbf7; }
+    .book-cover.tone-d { background: linear-gradient(155deg, #5d6475, #2b303c 72%); color: #f4f6fa; }
+
+    .shelf-continue-copy { display: grid; gap: 6px; min-width: 0; }
+    .shelf-continue-label { color: var(--accent); font-size: 13px; font-weight: 700; }
+    .shelf-continue-title { font-size: 22px; font-weight: 750; }
+    .shelf-continue-meta { color: var(--text-secondary); font-size: 13px; }
+    .shelf-continue-progress {
+      height: 8px; border-radius: 999px; overflow: hidden;
+      background: color-mix(in srgb, var(--accent) 26%, var(--bg-app));
+      margin-top: 4px;
+    }
+    .shelf-continue-progress::after {
+      content: ''; display: block; width: 64%; height: 100%; background: var(--accent); border-radius: inherit;
+    }
+    .shelf-continue-action { color: var(--accent); font-weight: 700; font-size: 14px; }
+
+    .book-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 20px;
+    }
+    .book-card-open { display: grid; gap: 8px; text-align: left; }
+    .book-card-title { font-size: 14px; font-weight: 620; }
+    .book-card-meta { font-size: 12px; color: var(--text-secondary); }
+
+    /* Reader view */
+    .workspace-body {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+    .drawer {
+      width: 240px;
+      flex-shrink: 0;
+      background: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border-subtle);
+    }
+    .drawer-tabs {
+      display: flex; gap: 6px; padding: 8px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .drawer-tab-btn {
+      padding: 5px 10px; border-radius: 7px; font-size: 12.5px; color: var(--text-secondary);
+    }
+    .drawer-tab-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .reader-outline { padding: 12px; display: grid; gap: 4px; }
+    .outline-heading {
+      padding: 6px 10px; border-radius: 7px; font-size: 13px; color: var(--text-secondary); text-align: left;
+    }
+    .outline-heading[aria-current='location'] {
+      background: var(--accent-soft); color: var(--accent); font-weight: 600;
+    }
+
+    .reader-stage {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      padding: 64px 336px 92px 24px;
+    }
+    .reader-stage[data-mbbg-reader] {
+      background:
+        linear-gradient(color-mix(in srgb, var(--bg-paper) 28%, transparent), color-mix(in srgb, var(--bg-paper) 28%, transparent)),
+        url('./cover.webp') center / cover no-repeat;
+    }
+    .paper-sheet {
+      width: 100%;
+      max-width: var(--paper-max-width);
+      margin: 0 auto;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 40px 48px 54px;
+      box-shadow: var(--shadow-paper);
+    }
+    .prose-paper h1 { margin: 0 0 16px; font-size: 26px; }
+    .prose-paper p { margin: 0 0 14px; line-height: 1.82; font-size: 16px; }
+    .prose-paper blockquote {
+      margin: 16px 0; padding: 10px 16px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg-elevated);
+      border-radius: 0 8px 8px 0;
+      color: var(--text-secondary);
+    }
+    .prose-highlight {
+      background: rgba(86, 152, 224, 0.25);
+      border-bottom: 2px solid #357fd6;
+      padding: 1px 2px;
+      border-radius: 3px;
+    }
+
+    .find-bar {
+      position: absolute;
+      top: 14px;
+      left: 24px;
+      z-index: 45;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-float);
+      font-size: 12.5px;
+    }
+
+    .selection-popover {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 26px;
+      z-index: 60;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      box-shadow: var(--shadow-float);
+      overflow: hidden;
+    }
+    .popover-actions { display: flex; align-items: center; gap: 4px; padding: 6px; }
+    .popover-action-btn {
+      height: 28px; padding: 0 11px; border-radius: 7px; font-size: 12.5px; font-weight: 550;
+    }
+    .popover-action-btn:hover { background: var(--bg-hover); }
+
+    .drawer-right.is-floating {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      width: 300px;
+      height: auto;
+      z-index: 35;
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      background: var(--bg-paper);
+      box-shadow: var(--shadow-float);
+      overflow: hidden;
+    }
+    .floating-body { padding: 12px 14px; display: grid; gap: 10px; font-size: 13px; }
+    .tutor-bubble {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      line-height: 1.6;
+    }
+
+    /* Settings Dialog view */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 15, 13, 0.42);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 80;
+    }
+    .plugin-dialog-surface {
+      width: min(580px, 100%);
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-paper);
+      box-shadow: var(--shadow-float);
+      overflow: hidden;
+    }
+    .plugin-dialog-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+    }
+    .plugin-dialog-header h2 { margin: 0; font-size: 16px; }
+    .plugin-settings-content {
+      padding: 16px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(128, 134, 145, 0.35) transparent;
+    }
+    .plugin-settings-content::-webkit-scrollbar { width: 7px; }
+    .plugin-settings-content::-webkit-scrollbar-thumb {
+      background: rgba(128, 134, 145, 0.35);
+      border-radius: 999px;
+    }
+
+    /* Mobile 375px shell */
+    .mobile-stage {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: #1b1e24;
+    }
+    .mobile-frame {
+      width: 375px;
+      height: min(740px, 100%);
+      border-radius: 36px;
+      overflow: hidden;
+      border: 6px solid #2e333d;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+      position: relative;
+      background: var(--bg-app);
+    }
+    .m-app {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: var(--bg-app);
+      overflow: hidden;
+    }
+    .m-shelf-header {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-app);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .m-scroll { flex: 1; overflow-y: auto; padding: 12px 16px 86px; }
+    .m-continue-card {
+      width: 100%; padding: 12px; display: flex; align-items: center; gap: 12px;
+      border-radius: 16px; border: 1px solid var(--border-subtle);
+      background: var(--bg-paper); margin-bottom: 14px; text-align: left;
+    }
+    .m-shelf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .m-book-card {
+      border-radius: 14px; border: 1px solid var(--border-subtle);
+      background: var(--bg-paper); padding: 10px; display: grid; gap: 8px;
+    }
+    .m-tabbar {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      height: 62px; padding-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-around;
+      background: var(--bg-paper); border-top: 1px solid var(--border-subtle);
+    }
+    .m-tab-btn { font-size: 12px; font-weight: 600; color: var(--text-secondary); padding: 6px 12px; }
+    .m-tab-btn.active { color: var(--accent); }
+    .m-fab {
+      position: absolute; right: 16px; bottom: 76px;
+      height: 48px; padding: 0 18px; border-radius: 999px;
+      background: var(--accent); color: var(--accent-text);
+      font-weight: 650; font-size: 14px;
+    }
+
+    .toast-banner {
+      position: fixed; bottom: 26px; right: 26px;
+      z-index: 300; padding: 9px 16px; border-radius: 9px;
+      background: var(--text-primary); color: var(--bg-paper); font-size: 13px;
+      box-shadow: var(--shadow-float);
+    }
+
+    [hidden] { display: none !important; }
+  </style>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="sim-bar" role="region" aria-label="MoonBeam 插件模拟器控制栏">
+    <span class="sim-title">MoonBeam 模拟器</span>
+    <div class="sim-group" role="group" aria-label="视图切换">
+      <button type="button" class="sim-btn is-active" data-view="bookshelf">书架</button>
+      <button type="button" class="sim-btn" data-view="reader">阅读器</button>
+      <button type="button" class="sim-btn" data-view="settings">插件设置</button>
+      <button type="button" class="sim-btn" data-view="mobile">Android 375px</button>
+    </div>
+    <div class="sim-group" role="group" aria-label="明暗模式">
+      <button type="button" class="sim-btn is-active" data-theme-btn="light">浅色</button>
+      <button type="button" class="sim-btn" data-theme-btn="dark">深色</button>
+    </div>
+    <select id="paperSelect" class="sim-select" aria-label="纸张预设">
+      <option value="default">默认暖纸</option>
+      <option value="pure">极简素白</option>
+      <option value="sepia">古籍羊皮</option>
+      <option value="mint">护眼豆绿</option>
+      <option value="slate">冷灰墨纸</option>
+    </select>
+    <button type="button" id="wallpaperBtn" class="sim-btn">模拟自定义壁纸: 关</button>
+    <div class="sim-spacer"></div>
+    <button type="button" id="pluginToggleBtn" class="sim-btn is-active">插件已启用 (测试卸载)</button>
+  </div>
+
+  <div id="root">
+    <!-- Desktop Bookshelf -->
+    <div id="view-bookshelf" class="app-shell is-bookshelf">
+      <header class="topbar">
+        <div class="topbar-group">
+          <button type="button" class="shelf-brand">MoonBeam 月光</button>
+        </div>
+        <div class="topbar-group">
+          <button type="button" class="icon-btn" id="cmdCycleBtn">快捷命令：切换玻璃材质</button>
+          <button type="button" class="icon-btn" id="openSettingsShortcut">插件设置</button>
+        </div>
+      </header>
+      <div id="bookshelfHost" class="bookshelf">
+        <aside class="shelf-sidebar">
+          <nav class="shelf-nav" aria-label="书架导航">
+            <button type="button" class="shelf-nav-item" aria-current="page">全部文档</button>
+            <button type="button" class="shelf-nav-item">近期精读</button>
+            <button type="button" class="shelf-nav-item">阅读日历</button>
+            <button type="button" class="shelf-nav-item">星标收藏</button>
+          </nav>
+          <button type="button" class="shelf-nav-item">外观与插件</button>
+        </aside>
+        <main class="bookshelf-content">
+          <div class="bookshelf-heading">
+            <h1>书架</h1>
+            <div class="shelf-toolbar" role="toolbar" aria-label="书架工具">
+              <button type="button" class="shelf-toolbar-button" data-filtered="true" aria-label="筛选">筛选</button>
+              <button type="button" class="shelf-toolbar-button" aria-label="搜索">搜索</button>
+              <button type="button" class="shelf-toolbar-button" aria-label="外观">外观</button>
+              <button type="button" class="shelf-toolbar-button" aria-label="导入">导入</button>
+            </div>
+          </div>
+          <button type="button" class="shelf-continue">
+            <div class="book-cover tone-c"><span>EPUB</span><span>设计心理学</span></div>
+            <div class="shelf-continue-copy">
+              <span class="shelf-continue-label">继续阅读</span>
+              <div class="shelf-continue-title">Human Interface Guidelines · Optical Materials</div>
+              <div class="shelf-continue-meta">EPUB · 已读 64% · 18 条精读笔记</div>
+              <div class="shelf-continue-progress"></div>
+            </div>
+            <span class="shelf-continue-action">继续 →</span>
+          </button>
+          <div class="book-grid">
+            <button type="button" class="book-card-open">
+              <div class="book-cover tone-a"><span>DOCX</span><span>光学材料与界面层级</span></div>
+              <div class="book-card-title">光学材料与界面层级</div>
+              <div class="book-card-meta">DOCX · 42%</div>
+            </button>
+            <button type="button" class="book-card-open">
+              <div class="book-cover tone-b"><span>EPUB</span><span>排版艺术与网格系统</span></div>
+              <div class="book-card-title">排版艺术与网格系统</div>
+              <div class="book-card-meta">EPUB · 78%</div>
+            </button>
+            <button type="button" class="book-card-open">
+              <div class="book-cover tone-c"><span>MD</span><span>MoonBeam SDK v2 指南</span></div>
+              <div class="book-card-title">MoonBeam SDK v2 指南</div>
+              <div class="book-card-meta">MD · 91%</div>
+            </button>
+            <button type="button" class="book-card-open">
+              <div class="book-cover tone-d"><span>PDF</span><span>2026 交互设计年鉴</span></div>
+              <div class="book-card-title">2026 交互设计年鉴</div>
+              <div class="book-card-meta">PDF · 15%</div>
+            </button>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Desktop Reader -->
+    <div id="view-reader" class="app-shell" hidden>
+      <header class="topbar">
+        <div class="topbar-group">
+          <button type="button" class="icon-btn">← 书架</button>
+          <span class="format-pill">MD</span>
+          <strong>Optical Materials &amp; Liquid Glass</strong>
+        </div>
+        <div class="topbar-group">
+          <button type="button" class="icon-btn active">目录</button>
+          <button type="button" class="icon-btn active">AI 伴读浮窗</button>
+          <button type="button" class="icon-btn" id="cmdPaperBtn">切换纸面透光</button>
+        </div>
+      </header>
+      <div class="workspace-body">
+        <aside class="drawer drawer-left">
+          <div class="drawer-tabs">
+            <button type="button" class="drawer-tab-btn active">大纲</button>
+            <button type="button" class="drawer-tab-btn">文档</button>
+          </div>
+          <div class="reader-outline">
+            <button type="button" class="outline-heading" aria-current="location">1. 折射与层级分离</button>
+            <button type="button" class="outline-heading">2. 自适应半透明</button>
+            <button type="button" class="outline-heading">3. 高对比阅读纸面</button>
+            <button type="button" class="outline-heading">4. 减弱透明无障碍回退</button>
+          </div>
+        </aside>
+        <main id="readerHost" class="reader-stage">
+          <div class="find-bar">
+            <span>查找：Liquid Glass</span>
+            <span>2 / 8</span>
+          </div>
+          <article class="paper-sheet prose-paper">
+            <h1>折射与层级分离：液态玻璃的设计克制</h1>
+            <p>
+              真正的液态玻璃并不喧宾夺主。它将光学折射、边缘镜面高光与饱和磨砂集中在导航栏、工具胶囊、悬浮抽屉与操作浮窗等控制层（Chrome），而将正文阅读区域保留为清晰、稳重、对比度充足的纸面，让目光自然聚焦于文字本身。
+            </p>
+            <blockquote>
+              <span class="prose-highlight">核心原则：控制层浮于内容之上随环境光自适应透色，正文层始终守护阅读清晰度。</span>
+            </blockquote>
+            <p>
+              当系统或用户开启 <code>prefers-reduced-transparency</code> 或在插件面板启用「减弱透明模式」时，所有玻璃表面立即平滑收敛为高对比缎面材质，确保在任何光线环境下均达到 WCAG AA/AAA 级可读性。
+            </p>
+          </article>
+          <div class="selection-popover">
+            <div class="popover-actions">
+              <button type="button" class="popover-action-btn">高亮批注</button>
+              <button type="button" class="popover-action-btn">AI 精读释义</button>
+              <button type="button" class="popover-action-btn">复制</button>
+            </div>
+          </div>
+          <aside class="drawer-right is-floating">
+            <div class="drawer-tabs">
+              <button type="button" class="drawer-tab-btn active">AI 伴读</button>
+              <button type="button" class="drawer-tab-btn">笔记 (3)</button>
+            </div>
+            <div class="floating-body">
+              <div class="tutor-bubble">
+                <strong>悬浮 AI 伴读卡片</strong><br />
+                右侧栏脱离为独立悬浮窗时，自动应用强折射玻璃材质与柔和外扩投影。
+              </div>
+            </div>
+          </aside>
+        </main>
+      </div>
+    </div>
+
+    <!-- Settings Panel Host -->
+    <div id="view-settings" class="app-shell" hidden>
+      <div class="modal-backdrop">
+        <div class="plugin-dialog-surface" role="dialog" aria-label="插件设置：液态玻璃 · Liquid Glass">
+          <header class="plugin-dialog-header">
+            <h2>液态玻璃 · Liquid Glass — 插件设置</h2>
+            <button type="button" class="icon-btn" id="closeSettingsBtn">返回书架</button>
+          </header>
+          <div id="pluginSettingsContainer" class="plugin-settings-content"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile 375px View -->
+    <div id="view-mobile" class="mobile-stage" hidden>
+      <div class="mobile-frame">
+        <div class="m-app">
+          <header class="m-shelf-header">
+            <strong>MoonBeam 月光</strong>
+            <span class="format-pill">ANDROID</span>
+          </header>
+          <div class="m-scroll">
+            <button type="button" class="m-continue-card">
+              <div class="book-cover tone-c" style="width: 58px; flex: none; padding: 6px; font-size: 10px;">EPUB</div>
+              <div>
+                <div style="font-size: 11px; color: var(--accent); font-weight: 700;">继续阅读</div>
+                <div style="font-size: 14px; font-weight: 700;">光学材料与界面层级</div>
+                <div style="font-size: 11.5px; color: var(--text-secondary);">已读 64%</div>
+              </div>
+            </button>
+            <div class="m-shelf-grid">
+              <div class="m-book-card">
+                <div class="book-cover tone-a" style="padding: 10px; font-size: 12px;"><span>DOCX</span><span>设计指南</span></div>
+                <div style="font-size: 12.5px; font-weight: 600;">设计指南</div>
+              </div>
+              <div class="m-book-card">
+                <div class="book-cover tone-b" style="padding: 10px; font-size: 12px;"><span>EPUB</span><span>排版之美</span></div>
+                <div style="font-size: 12.5px; font-weight: 600;">排版之美</div>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="m-fab">+ 导入文档</button>
+          <nav class="m-tabbar" aria-label="移动端底栏">
+            <button type="button" class="m-tab-btn active">书架</button>
+            <button type="button" class="m-tab-btn">日历</button>
+            <button type="button" class="m-tab-btn">设置</button>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="simToast" class="toast-banner" role="status" hidden></div>
+
+  <script>
+    (function () {
+      const PAPER_PRESETS = {
+        default: {
+          light: { bgApp: '#f6f5f1', bgPaper: '#ffffff', bgElevated: '#faf9f6', bgMuted: '#eeece5', bgHover: '#e8e5dc' },
+          dark: { bgApp: '#141413', bgPaper: '#1b1b19', bgElevated: '#222220', bgMuted: '#282825', bgHover: '#30302c' }
+        },
+        pure: {
+          light: { bgApp: '#f4f5f7', bgPaper: '#ffffff', bgElevated: '#fafbfc', bgMuted: '#ecedf0', bgHover: '#e2e4e8' },
+          dark: { bgApp: '#0f1012', bgPaper: '#17181b', bgElevated: '#1e2024', bgMuted: '#26282d', bgHover: '#2e3138' }
+        },
+        sepia: {
+          light: { bgApp: '#efe6d0', bgPaper: '#fbf6ea', bgElevated: '#f6efe0', bgMuted: '#e7ddc6', bgHover: '#dfd4ba' },
+          dark: { bgApp: '#181510', bgPaper: '#211d16', bgElevated: '#28231b', bgMuted: '#302a20', bgHover: '#393226' }
+        },
+        mint: {
+          light: { bgApp: '#e6efe7', bgPaper: '#f3f8f4', bgElevated: '#edf5ee', bgMuted: '#dce8de', bgHover: '#d1e0d4' },
+          dark: { bgApp: '#101713', bgPaper: '#16201a', bgElevated: '#1c2821', bgMuted: '#233129', bgHover: '#2b3b32' }
+        },
+        slate: {
+          light: { bgApp: '#e9edf2', bgPaper: '#f7f9fb', bgElevated: '#f0f3f7', bgMuted: '#dfe5ec', bgHover: '#d4dce5' },
+          dark: { bgApp: '#11151b', bgPaper: '#181e26', bgElevated: '#1f2630', bgMuted: '#262f3b', bgHover: '#2e3947' }
+        }
+      }
+
+      let currentTheme = 'light'
+      let currentPaper = 'default'
+      let currentView = 'bookshelf'
+      let wallpaperOn = false
+      let pluginEnabled = true
+      let pluginExports = null
+      let registeredPanel = null
+      let registeredCommands = []
+      let panelCleanup = null
+      let storedConfig = null
+
+      function showToast(msg) {
+        const el = document.getElementById('simToast')
+        el.textContent = msg
+        el.hidden = false
+        clearTimeout(showToast._t)
+        showToast._t = setTimeout(() => { el.hidden = true }, 2400)
+      }
+
+      function applyHostTokens() {
+        const root = document.documentElement
+        root.setAttribute('data-theme', currentTheme)
+        const pal = PAPER_PRESETS[currentPaper][currentTheme]
+        root.style.setProperty('--bg-app', pal.bgApp)
+        root.style.setProperty('--bg-paper', pal.bgPaper)
+        root.style.setProperty('--bg-elevated', pal.bgElevated)
+        root.style.setProperty('--bg-muted', pal.bgMuted)
+        root.style.setProperty('--bg-hover', pal.bgHover)
+        if (currentTheme === 'dark') {
+          root.style.setProperty('--text-primary', '#e6e3da')
+          root.style.setProperty('--text-secondary', '#b1ada2')
+          root.style.setProperty('--text-muted', '#7c7970')
+          root.style.setProperty('--accent', '#6ab097')
+          root.style.setProperty('--accent-hover', '#7ec2aa')
+          root.style.setProperty('--accent-soft', 'rgba(106, 176, 151, 0.14)')
+          root.style.setProperty('--accent-text', '#111614')
+          root.style.setProperty('--border-subtle', 'rgba(230, 227, 218, 0.09)')
+          root.style.setProperty('--border-strong', 'rgba(230, 227, 218, 0.18)')
+        } else {
+          root.style.setProperty('--text-primary', '#23221e')
+          root.style.setProperty('--text-secondary', '#5c594f')
+          root.style.setProperty('--text-muted', '#8a867b')
+          root.style.setProperty('--accent', '#2f5e4e')
+          root.style.setProperty('--accent-hover', '#244a3d')
+          root.style.setProperty('--accent-soft', 'rgba(47, 94, 78, 0.11)')
+          root.style.setProperty('--accent-text', '#ffffff')
+          root.style.setProperty('--border-subtle', 'rgba(35, 34, 30, 0.09)')
+          root.style.setProperty('--border-strong', 'rgba(35, 34, 30, 0.18)')
+        }
+      }
+
+      async function mountPlugin(platform) {
+        if (!pluginExports) {
+          const code = await fetch('./main.js').then((r) => r.text())
+          const mod = { exports: {} }
+          new Function('module', 'exports', code)(mod, mod.exports)
+          pluginExports = mod.exports
+        }
+        if (panelCleanup) { panelCleanup(); panelCleanup = null }
+        pluginExports.onunload?.()
+        registeredPanel = null
+        registeredCommands = []
+        if (!pluginEnabled) return
+
+        await pluginExports.onload({
+          sdkVersion: '2.0',
+          platform,
+          manifest: { id: 'moonbeam-liquid-glass', name: '液态玻璃 · Liquid Glass' },
+          ui: { showToast },
+          storage: {
+            get: async () => storedConfig,
+            set: async (data) => { storedConfig = data }
+          },
+          registerPanel: (def) => { registeredPanel = def },
+          registerCommand: (def) => { registeredCommands.push(def) }
+        })
+        if (currentView === 'settings' && registeredPanel) renderSettings()
+      }
+
+      function renderSettings() {
+        const container = document.getElementById('pluginSettingsContainer')
+        if (panelCleanup) { panelCleanup(); panelCleanup = null }
+        container.replaceChildren()
+        if (!registeredPanel) {
+          container.textContent = '插件当前已停用。请启用插件后调整设置。'
+          return
+        }
+        panelCleanup = registeredPanel.render(container, {
+          getActiveDoc: () => null,
+          getNotes: () => [],
+          showToast
+        })
+      }
+
+      function switchView(view) {
+        currentView = view
+        for (const id of ['bookshelf', 'reader', 'settings', 'mobile']) {
+          document.getElementById(`view-${id}`).hidden = id !== view
+        }
+        document.querySelectorAll('[data-view]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.view === view)
+        })
+        if (view === 'settings') renderSettings()
+        if (pluginEnabled) {
+          mountPlugin(view === 'mobile' ? 'android' : 'windows')
+        }
+      }
+
+      document.querySelectorAll('[data-view]').forEach((btn) => {
+        btn.addEventListener('click', () => switchView(btn.dataset.view))
+      })
+      document.getElementById('openSettingsShortcut').addEventListener('click', () => switchView('settings'))
+      document.getElementById('closeSettingsBtn').addEventListener('click', () => switchView('bookshelf'))
+
+      document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentTheme = btn.dataset.themeBtn
+          document.querySelectorAll('[data-theme-btn]').forEach((b) => {
+            b.classList.toggle('is-active', b.dataset.themeBtn === currentTheme)
+          })
+          applyHostTokens()
+        })
+      })
+
+      document.getElementById('paperSelect').addEventListener('change', (e) => {
+        currentPaper = e.target.value
+        applyHostTokens()
+      })
+
+      document.getElementById('wallpaperBtn').addEventListener('click', (e) => {
+        wallpaperOn = !wallpaperOn
+        document.documentElement.toggleAttribute('data-mbbg-shelf', wallpaperOn)
+        document.documentElement.toggleAttribute('data-mbbg-reader', wallpaperOn)
+        document.getElementById('bookshelfHost').toggleAttribute('data-mbbg-shelf', wallpaperOn)
+        document.getElementById('readerHost').toggleAttribute('data-mbbg-reader', wallpaperOn)
+        e.currentTarget.textContent = `模拟自定义壁纸: ${wallpaperOn ? '开' : '关'}`
+        e.currentTarget.classList.toggle('is-active', wallpaperOn)
+      })
+
+      document.getElementById('pluginToggleBtn').addEventListener('click', async (e) => {
+        pluginEnabled = !pluginEnabled
+        e.currentTarget.textContent = pluginEnabled ? '插件已启用 (测试卸载)' : '插件已停用 (点击启用)'
+        e.currentTarget.classList.toggle('is-active', pluginEnabled)
+        await mountPlugin(currentView === 'mobile' ? 'android' : 'windows')
+        if (currentView === 'settings') renderSettings()
+      })
+
+      document.getElementById('cmdCycleBtn').addEventListener('click', () => {
+        const cmd = registeredCommands.find((c) => c.id === 'cycle-material')
+        cmd?.run()
+      })
+      document.getElementById('cmdPaperBtn').addEventListener('click', () => {
+        const cmd = registeredCommands.find((c) => c.id === 'toggle-paper-glass')
+        cmd?.run()
+      })
+
+      applyHostTokens()
+      mountPlugin('windows')
+    })()
+  </script>
+</body>
+</html>

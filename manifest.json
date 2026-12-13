@@ -1,0 +1,26 @@
+{
+  "id": "moonbeam-liquid-glass",
+  "name": "液态玻璃 · Liquid Glass",
+  "version": "1.0.0",
+  "description": "灵感源自 Apple Liquid Glass 的光学液态玻璃主题，覆盖书架、阅读器、浮窗与移动端，支持浅/深色自适应、4 套光学材质、磨砂高光精调及减弱透明无障碍回退。",
+  "author": "yelle233",
+  "minAppVersion": "1.0.8",
+  "categories": [
+    "appearance"
+  ],
+  "platforms": [
+    "windows",
+    "macos",
+    "linux",
+    "android"
+  ],
+  "cover": "cover.webp",
+  "main": "main.js",
+  "styles": "styles.css",
+  "permissions": [
+    "ui:styles",
+    "ui:panel",
+    "ui:commands"
+  ],
+  "homepage": "https://github.com/yelle233/moonbeam-liquid-glass"
+}
