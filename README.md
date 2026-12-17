@@ -28,7 +28,7 @@ moonbeam-liquid-glass/
 ├── preview.html          # 独立可交互 MoonBeam 主题模拟器（仅用于本地调试预览）
 └── scripts/
     ├── validate.mjs      # 清单、权限、CSS 作用域与生命周期自动化校验
-    └── build-zip.mjs     # 打包标准 MoonBeam 安装包 dist/moonbeam-liquid-glass-v1.0.0.zip
+    └── build-zip.mjs     # 打包标准 MoonBeam 安装包 dist/moonbeam-liquid-glass-v1.0.1.zip
 ```
 
 ## 本地校验与打包
@@ -38,10 +38,10 @@ node scripts/validate.mjs
 node scripts/build-zip.mjs
 ```
 
-打包完成后会生成 `dist/moonbeam-liquid-glass-v1.0.0.zip`（仅包含插件运行时所需的 `manifest.json`、`main.js`、`styles.css`、`cover.webp`）。
+打包完成后会生成 `dist/moonbeam-liquid-glass-v1.0.1.zip`（仅包含插件运行时所需的 `manifest.json`、`main.js`、`styles.css`、`cover.webp`）。
 
 ## 在 MoonBeam 中安装
 
 1. 打开 MoonBeam → **设置 → 插件 → 本地安装 ZIP 插件**。
-2. 选择 `dist/moonbeam-liquid-glass-v1.0.0.zip` 导入并启用。
+2. 选择 `dist/moonbeam-liquid-glass-v1.0.1.zip` 导入并启用。
 3. 点击插件卡片右侧齿轮图标打开 **「液态玻璃外观」** 面板，即可实时预览并调节材质、模糊半径、通透度、边缘高光与无障碍选项。

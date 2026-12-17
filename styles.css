@@ -59,6 +59,11 @@ html[data-mblg] {
     transparent
   );
   --lg-paper-bg: color-mix(in srgb, var(--bg-paper, #ffffff) var(--lg-paper-fill-pct), transparent);
+  --lg-sheet-bg: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--lg-glass-tint-elevated) 58%, var(--bg-paper, #ffffff)) 96%,
+    transparent
+  );
 
   /* Specular catchlights & refractive hairline edges */
   --lg-spec-strength: calc(0.28 + (var(--mblg-specular) * 0.56));
@@ -103,6 +108,7 @@ html[data-mblg] {
   --lg-backdrop-filter: blur(var(--mblg-blur)) saturate(185%) brightness(1.03);
   --lg-backdrop-float: blur(var(--mblg-blur-float)) saturate(195%) brightness(1.04);
   --lg-backdrop-subtle: blur(var(--mblg-blur-subtle)) saturate(165%);
+  --lg-backdrop-scrim: blur(8px) saturate(140%);
 
   /* Atmospheric light field (subtle daylight mist anchored to --bg-app + --accent) */
   --lg-ambient-canvas:
@@ -696,8 +702,8 @@ html[data-mblg] #root .pdf-page-badge {
 
 html[data-mblg] .modal-backdrop {
   background: rgba(15, 20, 28, 0.30);
-  backdrop-filter: blur(8px) saturate(140%);
-  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  backdrop-filter: var(--lg-backdrop-scrim, none);
+  -webkit-backdrop-filter: var(--lg-backdrop-scrim, none);
 }
 
 html[data-mblg] .modal-panel,
@@ -717,8 +723,8 @@ html[data-mblg] .plugin-dialog {
 
 html[data-mblg] .plugin-dialog::backdrop {
   background: rgba(15, 20, 28, 0.30);
-  backdrop-filter: blur(8px) saturate(140%);
-  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  backdrop-filter: var(--lg-backdrop-scrim, none);
+  -webkit-backdrop-filter: var(--lg-backdrop-scrim, none);
 }
 
 html[data-mblg] .modal-header,
@@ -923,20 +929,20 @@ html[data-mblg] #root .m-reader-dock {
 }
 
 html[data-mblg] #root .m-sheet-backdrop {
-  background: rgba(15, 20, 28, 0.34);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(15, 20, 28, 0.38);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 html[data-mblg] #root .m-sheet-panel {
-  background: var(--lg-float-bg);
+  background: var(--lg-sheet-bg);
   background-image: var(--lg-sheen);
   border-top: 1px solid var(--lg-edge-strong);
   border-top-left-radius: 24px;
   border-top-right-radius: 24px;
   box-shadow: var(--lg-shadow-float);
-  backdrop-filter: var(--lg-backdrop-float);
-  -webkit-backdrop-filter: var(--lg-backdrop-float);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 html[data-mblg] #root .m-selection-bar {
@@ -968,19 +974,20 @@ html[data-mblg] #root .m-continue-card {
   border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--lg-edge-strong));
   border-radius: 20px;
   box-shadow: var(--lg-shadow-chrome);
-  backdrop-filter: var(--lg-backdrop-filter);
-  -webkit-backdrop-filter: var(--lg-backdrop-filter);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 html[data-mblg] #root .m-card,
 html[data-mblg] #root .m-book-card,
 html[data-mblg] #root .m-plugin-card {
   background: var(--lg-card-bg);
+  background-image: var(--lg-sheen);
   border: 1px solid var(--lg-edge);
   border-radius: 16px;
   box-shadow: var(--lg-shadow-pill);
-  backdrop-filter: var(--lg-backdrop-subtle);
-  -webkit-backdrop-filter: var(--lg-backdrop-subtle);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 html[data-mblg] #root .m-fab {
@@ -1009,9 +1016,9 @@ html[data-mblg] #root .m-switch {
 
 html[data-mblg] #root .m-toast {
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(24, 26, 30, 0.84);
-  backdrop-filter: var(--lg-backdrop-subtle);
-  -webkit-backdrop-filter: var(--lg-backdrop-subtle);
+  background: rgba(24, 26, 30, 0.90);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -1026,11 +1033,13 @@ html[data-mblg] #root .m-toast {
     --lg-control-bg: var(--bg-muted, #eeece5);
     --lg-pill-bg: var(--accent-soft, rgba(47, 94, 78, 0.14));
     --lg-paper-bg: var(--bg-paper, #ffffff);
+    --lg-sheet-bg: var(--bg-paper, #ffffff);
     --lg-edge: var(--border-strong, rgba(35, 34, 30, 0.22));
     --lg-edge-strong: var(--border-strong, rgba(35, 34, 30, 0.28));
     --lg-backdrop-filter: none;
     --lg-backdrop-float: none;
     --lg-backdrop-subtle: none;
+    --lg-backdrop-scrim: none;
   }
 }
 
@@ -1041,11 +1050,13 @@ html[data-mblg][data-mblg-reduced-transparency='true'] {
   --lg-control-bg: var(--bg-muted, #eeece5);
   --lg-pill-bg: var(--accent-soft, rgba(47, 94, 78, 0.14));
   --lg-paper-bg: var(--bg-paper, #ffffff);
+  --lg-sheet-bg: var(--bg-paper, #ffffff);
   --lg-edge: var(--border-strong, rgba(35, 34, 30, 0.22));
   --lg-edge-strong: var(--border-strong, rgba(35, 34, 30, 0.28));
   --lg-backdrop-filter: none;
   --lg-backdrop-float: none;
   --lg-backdrop-subtle: none;
+  --lg-backdrop-scrim: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1095,6 +1106,7 @@ html[data-mblg][data-mblg-reduced-transparency='true'] {
 
 .mblg-preview-stage {
   position: relative;
+  isolation: isolate;
   width: 100%;
   min-height: 156px;
   padding: 14px;
@@ -1238,6 +1250,18 @@ html[data-mblg][data-mblg-paper-glass='true'] .mblg-preview-sheet {
   box-shadow: var(--lg-shadow-float, var(--shadow-float));
   backdrop-filter: var(--lg-backdrop-float, none);
   -webkit-backdrop-filter: var(--lg-backdrop-float, none);
+}
+
+html[data-mblg][data-mblg-platform='android'] .mblg-preview-stage {
+  contain: layout paint;
+}
+
+html[data-mblg][data-mblg-platform='android'] .mblg-preview-topbar,
+html[data-mblg][data-mblg-platform='android'] .mblg-preview-rail,
+html[data-mblg][data-mblg-platform='android'] .mblg-preview-popover,
+html[data-mblg][data-mblg-platform='android'][data-mblg-paper-glass='true'] .mblg-preview-sheet {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .mblg-section {

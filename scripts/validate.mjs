@@ -87,6 +87,25 @@ assert(depth === 0, 'Unclosed brace in styles.css')
 const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '')
 assert(!/(^|\n)\s*:root\s*\{/.test(stripped), 'styles.css must not define bare :root rules (use html[data-mblg])')
 
+// Guard against Android WebView nested backdrop-filter flicker inside MobileBottomSheet & settings preview
+for (const sel of ['.m-sheet-backdrop', '.m-sheet-panel', '.m-plugin-card', '.m-card', '.m-book-card', '.m-continue-card', '.m-toast']) {
+  const escaped = sel.replace('.', '\\.')
+  const ruleRe = new RegExp(`${escaped}[^{]*\\{([^}]*)\\}`, 'g')
+  let match
+  while ((match = ruleRe.exec(stripped)) !== null) {
+    for (const bf of match[1].matchAll(/(?:-webkit-)?backdrop-filter\s*:\s*([^;]+)/gi)) {
+      assert(
+        bf[1].trim().toLowerCase() === 'none',
+        `styles.css rule for ${sel} must not enable backdrop-filter (got "${bf[1].trim()}")`
+      )
+    }
+  }
+}
+assert(
+  /html\[data-mblg\]\[data-mblg-platform='android'\]\s+\.mblg-preview-topbar/.test(stripped),
+  'styles.css must disable nested preview backdrop-filter on Android'
+)
+
 // 4. Validate main.js CommonJS execution, onload(), panel render, commands & spotless onunload()
 const mainRel = manifest.main || 'main.js'
 const mainPath = path.join(ROOT, mainRel)
@@ -133,6 +152,7 @@ function makeMockDom() {
       remove() {},
       addEventListener: (ev, fn) => elListeners.set(ev, fn),
       removeEventListener: (ev) => elListeners.delete(ev),
+      dispatch: (ev) => elListeners.get(ev)?.(),
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 40 })
     }
   }
@@ -211,6 +231,20 @@ async function testPlatform(platform) {
   })
   assert(container.children.length === 1, `[${platform}] panel should append root element`)
   assert(typeof cleanupPanel === 'function', `[${platform}] panel render should return cleanup function`)
+
+  // Walk rendered DOM to locate range sliders and verify rAF-coalesced input + change updates
+  const ranges = []
+  const walk = (node) => {
+    if (!node) return
+    if (node.tagName === 'INPUT' && node.type === 'range') ranges.push(node)
+    if (Array.isArray(node.children)) node.children.forEach(walk)
+  }
+  walk(container)
+  assert(ranges.length === 3, `[${platform}] expected 3 optical range sliders`)
+  ranges[0].valueAsNumber = 12
+  ranges[0].dispatch('input')
+  ranges[0].dispatch('change')
+  assert(dom.styleProps.get('--mblg-blur') === '12px', `[${platform}] blur slider should update --mblg-blur`)
 
   // Run commands
   for (const cmd of commands) {

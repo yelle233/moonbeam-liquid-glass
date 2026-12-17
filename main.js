@@ -125,6 +125,7 @@ function createPluginRuntime(ctx, initialRaw) {
   let active = true
   let saving = false
   let rafId = 0
+  let applyRafId = 0
   let pendingMove = null
 
   const mqReducedMotion =
@@ -146,7 +147,27 @@ function createPluginRuntime(ctx, initialRaw) {
     glintTargets.clear()
   }
 
+  function setAttrIfChanged(name, value) {
+    if (root.getAttribute(name) !== value) {
+      root.setAttribute(name, value)
+    }
+  }
+
+  function setVarIfChanged(name, value) {
+    if (root.style.getPropertyValue(name) !== value) {
+      root.style.setProperty(name, value)
+    }
+  }
+
+  function cancelScheduledApply() {
+    if (applyRafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(applyRafId)
+      applyRafId = 0
+    }
+  }
+
   function applyConfig(cfg) {
+    cancelScheduledApply()
     if (!active || !root) return
     const osReduceTransparency = Boolean(mqReducedTransparency?.matches)
     const effectiveReducedTransparency = cfg.reducedTransparency || osReduceTransparency
@@ -154,26 +175,40 @@ function createPluginRuntime(ctx, initialRaw) {
     const floatBlur = Math.min(40, Math.round(effectiveBlur * 1.25))
     const subtleBlur = Math.max(6, Math.round(effectiveBlur * 0.65))
 
-    root.setAttribute('data-mblg', '1')
-    root.setAttribute('data-mblg-platform', ctx.platform || 'windows')
-    root.setAttribute('data-mblg-material', cfg.material)
-    root.setAttribute('data-mblg-ambient', String(cfg.ambient))
-    root.setAttribute('data-mblg-paper-glass', String(cfg.paperGlass))
-    root.setAttribute(
+    setAttrIfChanged('data-mblg', '1')
+    setAttrIfChanged('data-mblg-platform', ctx.platform || 'windows')
+    setAttrIfChanged('data-mblg-material', cfg.material)
+    setAttrIfChanged('data-mblg-ambient', String(cfg.ambient))
+    setAttrIfChanged('data-mblg-paper-glass', String(cfg.paperGlass))
+    setAttrIfChanged(
       'data-mblg-glint',
       String(!isAndroid && cfg.pointerGlint && !effectiveReducedTransparency && !mqReducedMotion?.matches)
     )
-    root.setAttribute('data-mblg-reduced-transparency', String(effectiveReducedTransparency))
+    setAttrIfChanged('data-mblg-reduced-transparency', String(effectiveReducedTransparency))
 
-    root.style.setProperty('--mblg-blur', `${effectiveBlur}px`)
-    root.style.setProperty('--mblg-blur-float', `${floatBlur}px`)
-    root.style.setProperty('--mblg-blur-subtle', `${subtleBlur}px`)
-    root.style.setProperty('--mblg-translucency', (cfg.translucency / 100).toFixed(2))
-    root.style.setProperty('--mblg-specular', (cfg.specular / 100).toFixed(2))
+    setVarIfChanged('--mblg-blur', `${effectiveBlur}px`)
+    setVarIfChanged('--mblg-blur-float', `${floatBlur}px`)
+    setVarIfChanged('--mblg-blur-subtle', `${subtleBlur}px`)
+    setVarIfChanged('--mblg-translucency', (cfg.translucency / 100).toFixed(2))
+    setVarIfChanged('--mblg-specular', (cfg.specular / 100).toFixed(2))
 
     if (isAndroid || !cfg.pointerGlint || effectiveReducedTransparency || mqReducedMotion?.matches) {
       clearGlintVars()
     }
+  }
+
+  function scheduleApplyConfig() {
+    if (!active || !root) return
+    if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+      applyConfig(draft)
+      return
+    }
+    if (applyRafId) return
+    applyRafId = window.requestAnimationFrame(() => {
+      applyRafId = 0
+      if (!active) return
+      applyConfig(draft)
+    })
   }
 
   function onPointerMove(ev) {
@@ -335,6 +370,15 @@ function createPluginRuntime(ctx, initialRaw) {
           'input',
           () => {
             statusMsg = ''
+            draft = { ...draft, [def.key]: input.valueAsNumber }
+            scheduleApplyConfig()
+            updateUi()
+          },
+          { signal }
+        )
+        input.addEventListener(
+          'change',
+          () => {
             draft = { ...draft, [def.key]: input.valueAsNumber }
             applyConfig(draft)
             updateUi()
@@ -547,6 +591,7 @@ function createPluginRuntime(ctx, initialRaw) {
 
   return () => {
     active = false
+    cancelScheduledApply()
     if (rafId && typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
       window.cancelAnimationFrame(rafId)
       rafId = 0
